@@ -144,5 +144,9 @@ Create `<project-root>/DESIGN.md` as the single source of truth for the project'
 Create `<project-root>/AGENTS.md` encoding the project's exact non-negotiable guardrails so every future coding session preserves 100% architectural consistency:
 - **Project UI Rules (`src/`)**: `<DataTable>`, `<Autocomplete>` vs `<select>`, `<Modal>`, `<ThaiDateInput>`, `swal`, and Design Tokens.
 - **File Organization Rules**: Modular separation boundaries (no God files, strict per-concern file layout).
+- **Workflow & Discipline Rules**:
+  - **Docs-First Targeted Navigation**: Always read `docs/` + `plans.html` + `DESIGN.md` first and open only the exact files to edit—never scan the entire codebase unnecessarily.
+  - **Strict Scope Discipline**: Never add unrequested functions, screens, or features; ask via `ask_question` before expanding scope.
+  - **Named Phase Commits & Per-Phase Verification**: Every phase has its own name, must pass thorough tests/builds/checks, updates `plans.html` & `docs/`, and ends with its own named Git commit.
 - **Security & Backend Rules (`crates/`, `src-tauri/`)**: Backend-authoritative RBAC (`require_permission` + 3 safety invariants), Authoritative Rust domain math, `IMMEDIATE` transactions + `audit_logs` + dual error logs, parameterized SQL, export filename/path canonicalization, Argon2id + Setup Wizard, pre-restore/pre-reset safety snapshots, strict Tauri CSP & least-privilege capabilities.
 

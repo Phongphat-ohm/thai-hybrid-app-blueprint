@@ -38,6 +38,11 @@ npx skills update
 4. **Phase 4 — Domain Modules, PDFs, Sync & Web View**: สร้างโมดูลงานจริงแบบแยกไฟล์ละเอียด (No God Files), เอกสารไทย `pdfmake` + Vector QR + ตราประทับ `<canvas>`, กราฟ `recharts`, ส่งออก Excel/CSV, ระบบ Cloud Sync + SSE + Docker/PaaS + CI/CD
 5. **Phase 5 — Hardening & Verification Gate**: ตรวจรับความปลอดภัย/UI/เอกสารครบทุกข้อ พร้อมรัน `pnpm build`, `pnpm build:web`, `cargo test --workspace`
 
+### กฎวินัยการทำงานในทุก Phase
+- **Named Phase Commits & Per-Phase Testing**: ทุก Phase มีชื่อชัดเจนตรงกับ `plans.html` ต้องผ่านการ test + build + ตรวจรับอย่างละเอียด อัปเดต `plans.html`/`docs/` และสร้าง Git commit แยกทุก Phase
+- **Docs-First Targeted Navigation**: ห้ามไล่สำรวจโค้ดทั้งโปรเจกต์ซ้ำ ให้อ่าน `docs/` + `plans.html` + `DESIGN.md` + `AGENTS.md` เพื่อเจาะจงไปยังไฟล์ที่ต้องการแก้เท่านั้น
+- **Strict Scope Discipline**: ห้ามเพิ่มฟังก์ชัน หน้าจอ หรือฟีเจอร์ที่ผู้ใช้ไม่ได้สั่งหรือยังไม่ได้อนุมัติ (หากเห็นจุดควรเพิ่มให้ถามผ่าน `ask_question` ก่อนเสมอ)
+
 ---
 
 ## Companion Skills ที่ทำงานร่วมกัน

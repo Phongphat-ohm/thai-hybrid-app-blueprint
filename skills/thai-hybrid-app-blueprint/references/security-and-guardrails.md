@@ -68,6 +68,7 @@ Every rule below is mandatory. Pair every restriction with its positive implemen
 ## 6. Exhaustive UI/UX & Custom Chrome Audit Checklist (Phase 5)
 
 Verify **every single item** across `index.html`, `src/`, and `src-tauri/`:
+- [ ] **Phase Commits, Testing, Docs-First & Strict Scope**: Every phase in `plans.html` has its own descriptive name, passed thorough unit/integration tests + builds + verification before committing, has its own clean Git commit (`feat(phase-N): ...`), navigated via `docs/` to target files without full-repo scanning, and contains zero unrequested functions or out-of-scope features.
 - [ ] **Companion Skills & Interactive Process**: Companion skills (`grilling`/`grill-me`, `ponytail`, `impeccable`, `antislop`, `ux-ui-pro`) were applied where installed, and all discovery/decision questions used clickable `ask_question` choices rather than forcing manual text replies.
 - [ ] **Project Charter, Docs & Modular File Hygiene**: `plans.html` exists and reflects completed milestones (100%); `docs/` (`README.md`, `architecture-and-api.md`, `database-schema.md`, `user-guide.md`, `operations-guide.md`, plus `hosting-guide.md` if Hybrid/Web) matches actual implemented schema/APIs; `DESIGN.md` and `AGENTS.md` exist at root; source files are cleanly separated by responsibility (1 file per page, modal, PDF generator, Rust command/route module — zero monolithic God files).
 - [ ] **Custom Frameless Window**: `tauri.conf.json` sets `decorations: false`, `visible: false`; `index.html` renders zero-flash `#app-splash` (`prefers-reduced-motion` safe); `App.tsx` calls `getCurrentWindow().show()` on desktop mount.
@@ -84,9 +85,9 @@ Verify **every single item** across `index.html`, `src/`, and `src-tauri/`:
 
 ---
 
-## 7. Automated Verification Gate (Phase 5)
+## 7. Per-Phase & Final Automated Verification Gate
 
-Run and pass all applicable checks before completing the project:
+Run and pass all applicable checks **at the end of EVERY named phase before committing** (as well as in Phase 5):
 
 ```bash
 # 1. Frontend typecheck + Desktop production bundle

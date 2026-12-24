@@ -34,6 +34,22 @@ This skill reproduces the full architecture, custom desktop window chrome, UX/UI
 
 ---
 
+## Core Operating Rules (Every Phase & Maintenance Turn)
+
+1. **Docs-First Targeted Navigation (Never Scan the Whole Codebase)**:
+   - On every phase or follow-up change, **read `docs/README.md`, the relevant `docs/*.md`, `plans.html`, `DESIGN.md`, and `AGENTS.md` FIRST** to locate the exact files, tables, commands, or routes involved.
+   - Open and inspect **only the specific target files** you need to modify—never waste time or context recursively reading the entire repository.
+   - Keep `docs/` and `plans.html` updated in every phase so the documentation remains a reliable index.
+2. **Strict Scope Discipline (Zero Unrequested Features)**:
+   - **Never add functions, screens, tabs, modals, endpoints, or extra capabilities that the user did not request or approve** in Phase 1 / Phase 2 (`plans.html`).
+   - If you spot a helpful enhancement or unaddressed edge case, **ask first via clickable `ask_question`**—never add it silently.
+3. **Named Phase Commits + Per-Phase Test & Audit Gate**:
+   - Give every implementation phase an explicit, descriptive **Phase Name** matching `plans.html` (e.g., `Phase 0: Project Charter & Docs`, `Phase 1: Core Foundation & Auth`, `Phase 2: Master Data & Readiness`, `Phase 3: Core Workflows`, ...).
+   - **Before committing each phase**, run full verification for that phase: unit/integration tests (`cargo test --workspace`), typecheck/build (`pnpm build`, plus `pnpm build:web` if Web View enabled), and thorough manual/automated edge-case & UI/security checks.
+   - **Commit at the end of EVERY phase** with a clear phase-named commit message (e.g., `feat(phase-2): Master Data & Readiness — warehouses, entities, and readiness banner`) including the updated `plans.html` and `docs/*.md`. Never commit an untested or failing phase.
+
+---
+
 ## Companion Skills & Interactive Questioning Protocol
 
 Whenever working on a project using this blueprint, actively orchestrate these **5 companion skills** alongside this skill (check which are installed in the workspace or global `~/.agents/skills` / `~/.gemini/config/skills` at kickoff):
@@ -91,7 +107,7 @@ Present the Blueprint Plan and **wait for explicit user approval** before creati
 3. **`DESIGN.md`** (root) — Authoritative Design System specification for the target domain (brand tokens, surface hierarchy, `IBM Plex Sans Thai` + `.font-mono-num`, custom TitleBar & Bottom Status Bar chrome, component rules, status badge semantics, print/PDF rules, contrast targets).
 4. **`AGENTS.md`** (root) — Project-specific AI engineering rules (`Project UI Rules` + `Security & Backend Rules` + `File Organization Rules`) so every future session maintains 100% parity.
 
-**Completion criterion**: User approves the Blueprint Plan, and `plans.html`, `docs/`, `DESIGN.md`, and `AGENTS.md` exist in the repository before application code is written.
+**Completion criterion**: User approves the Blueprint Plan; `plans.html`, `docs/`, `DESIGN.md`, and `AGENTS.md` exist in the repository; and **Phase 0 (`chore(phase-0): Project Charter, Plans & Docs`)** is committed before application code is written.
 
 ---
 
@@ -111,20 +127,26 @@ Build the foundation completely before domain features:
 5. Build the complete frontend design system, custom desktop chrome (`index.html` `#app-splash`, frameless `<TitleBar>`, recessed bottom `<StatusBar>` / `<SyncStatusBar>`), split-screen `<LoginPage>`, mandatory `must_change_password` gate, collapsible Sidebar + Mobile Drawer, Transport Adapter, and **all** mandatory primitives (`DataTable`, `Autocomplete`, `Modal`, `ThaiDateInput`, `swal.ts`, `format.ts`, `permissions.ts`, `Loading`, `AppLogo`)—strictly following the **Modular File Separation Rules** in [`references/architecture-and-backend.md`](./references/architecture-and-backend.md) (separate files per page, modal, PDF generator, Rust command group, route group, and doc; zero God files).
 6. Keep `plans.html`, `docs/`, `DESIGN.md`, and `AGENTS.md` synchronized as foundation files land.
 
-**Completion criterion**: App boots with zero flash into custom frameless chrome, completes First-Run Setup Wizard, logs in with Argon2id + RBAC, enforces `must_change_password`, displays both custom TitleBar and Bottom StatusBar, and passes `pnpm build` + `cargo test --workspace`.
+**Completion criterion**: App boots with zero flash into custom frameless chrome, completes First-Run Setup Wizard, logs in with Argon2id + RBAC, enforces `must_change_password`, displays both custom TitleBar and Bottom StatusBar, passes `pnpm build` + `cargo test --workspace`, updates `plans.html` & `docs/`, and is committed as its named Foundation Phase commit.
 
 ---
 
-### Phase 4 — Domain Modules, Documents, Access Control, Sync & Web View
+### Phase 4 — Domain Modules, Documents, Access Control, Sync & Web View (Iterative Named Phases)
 
-Implement each approved milestone end-to-end:
+Break Phase 4 into explicit named delivery phases in `plans.html` (e.g., Master Data, Core Workflows, Documents & Reports, Access Control & Settings, Hybrid Sync & Web View). For **each** named phase:
+- Consult `docs/` & `plans.html` first, then open **only** the target files required for that phase.
+- Implement **strictly** the approved scope (no unrequested functions or extra features).
+- Run thorough unit/integration tests + `pnpm build` (+ `pnpm build:web` if enabled) + edge-case & UI/security inspection.
+- Update `plans.html` and affected `docs/*.md`, then create a dedicated **named phase Git commit** (`feat(phase-N): <Phase Name> — <summary>`) before starting the next phase.
+
+Core milestone groups (only build what was approved in Phase 2):
 1. **Master Data & Readiness Banner**: Soft-deactivation (`is_active`), unique uppercase codes, `<DataTable>`, `<Autocomplete>`, and Dashboard `<MasterDataReadinessBanner>`.
 2. **Core Operational Workflows**: Authoritative Rust calculators & state machines in `crates/<app>-core` (TS preview mirror only), `F2`/`Ctrl+N` primary entry & `F3`/`Ctrl+K` quick-lookup/scan bar, transactional writes + `audit_logs` + snapshot columns + station-scoped running numbers, multi-stage void guards.
 3. **PDF Preview Modals, Charts & Exports**: Lazy-loaded `pdfmake` + Thai TTF + vector-exact `pdfQr.ts` + `<canvas>` rubber stamps + slam animation + optional stamp-only alignment mode + thermal 58/80mm modal (`Ctrl+P`/`Ctrl+S`), `recharts`, and batched `xlsx`/`.csv` exports confined to `exports/`.
 4. **Access Control & Settings**: Dedicated `AccessControlPage` (Users + 3-state Override Matrix + Roles grouped checkbox matrix) and 2-column `SettingsPage` (General, Printing/Signers, Password, Audit Log, Error Log, Backup/Restore with native `.db` dialog, Two-Tier Reset requiring `"RESET"` + Admin Password + safety snapshot).
 5. **Hybrid Cloud Sync, Web View & Hosting Stack (if selected)**: Follow [`references/server-and-deployment.md`](./references/server-and-deployment.md) to implement Transactional Outbox (`db/outbox.rs`), Tokio sync worker (Immediate Push + SSE + 30s fallback), Hybrid Conflict Policy + Conflict Queue UI, 4-step Legacy Migration Wizard with parity checks, `crates/<app>-server` (with `dev_server` example, 3 auth extractors, dual rate limiters, SSE broadcaster), `HttpApiTransport` + `RuntimeCapabilities` (`readOnlyMode` default on Web), dual multi-stage Dockerfiles (`Dockerfile` + `Dockerfile.web`), SSE-safe Nginx/Caddy configs, composable `docker-compose.yml` overlays/profiles + `auto-backup.sh`, `pnpm host` CLI + OS installers, `railway.toml` / `public/_headers`, and GitHub Actions (`ci.yml` + `docker-publish.yml`).
 
-**Completion criterion**: Every module in the approved Blueprint Plan works end-to-end across UI, transport, backend validation, persistence, audit logs, and tests.
+**Completion criterion**: Every approved module works end-to-end, has passed its per-phase test & audit gate, updated `plans.html`/`docs/`, and has its own clean named Git commit.
 
 ---
 
@@ -135,7 +157,7 @@ Audit every file against [`references/security-and-guardrails.md`](./references/
 - `pnpm build:web` (if Web View enabled — verify `dist-web/_headers` & `_redirects`)
 - `cargo test --workspace` (Core math, RBAC, SQLite transactions/backups, and PG/Sync simulation if hybrid)
 
-**Completion criterion**: Zero build/type/test failures, `plans.html` + `docs/` + `DESIGN.md` + `AGENTS.md` are up to date, and 100% compliance across the UI/UX, Custom Chrome, File Hygiene, and Security checklists.
+**Completion criterion**: Zero build/type/test failures, `plans.html` (100%) + `docs/` + `DESIGN.md` + `AGENTS.md` are up to date, 100% compliance across all checklists, and the final named Hardening & Release Verification phase commit is created.
 
 ---
 
@@ -148,6 +170,9 @@ Audit every file against [`references/security-and-guardrails.md`](./references/
 | **Interview & Companion Skills** | Always use **`grilling`/`grill-me`**, **`ponytail`**, **`impeccable`**, **`antislop`**, and **`ux-ui-pro`** at their phases, and ask all Phase 1 / decision questions via **clickable multiple-choice (`ask_question`)** with `(Recommended)` first. | Dump long plain-text question walls that force the user to type answers manually, or skip installed companion UI/UX skills. |
 | **Planning & Docs** | On first-time project start, run the 9-dimension Thai Discovery Interview, get Blueprint approval, and create `plans.html`, `docs/` (`README`, `architecture-and-api`, `database-schema`, `user-guide`, `operations-guide`, `hosting-guide`), `DESIGN.md`, and `AGENTS.md` before coding. | Jump straight into coding with guessed domain rules, skip `plans.html`/`docs/`/`DESIGN.md`/`AGENTS.md`, or leave docs stale at the end. |
 | **File Organization** | Enforce strict modular file separation: 1 file per page, per modal, per PDF generator, per hook, per Rust command/route module, and per doc category. | Dump multiple modals, PDF generators, calculators, API types, or Rust command domains into giant monolithic God files. |
+| **Phase Commits & Testing** | Give every phase an explicit name in `plans.html`, run thorough tests + builds + audit checks at the end of EVERY phase, update `plans.html`/`docs/`, and create a dedicated phase-named Git commit. | Batch multiple phases into one giant commit, skip per-phase testing, or commit failing/unverified code. |
+| **Docs-First Navigation** | Read `docs/`, `plans.html`, `DESIGN.md`, and `AGENTS.md` first, then open only the exact target files to change. | Recursively scan or read the entire codebase before making targeted edits. |
+| **Strict Scope** | Build strictly the functions and features approved by the user; propose any new idea via `ask_question` first. | Add unrequested functions, extra pages, buttons, endpoints, or speculative features the user never asked for. |
 | **Desktop Chrome** | Use frameless window (`decorations: false`, `visible: false`), `#app-splash`, custom frosted `<TitleBar>` (traffic lights, drag region, `F11`), and matching recessed bottom `<StatusBar>` / `<SyncStatusBar>` on both Login and Main shells. | Leave default OS window borders, skip the bottom status bar, or flash a blank white WebView on startup. |
 | **Tables** | Render every list/history/master/audit/report table with `<DataTable<T>>` (`sortValue`, `searchValue`, `filterSlot`, pagination, `<TableSkeleton>`, `.font-mono-num`). | Hand-build `<table>` for list views (reserve raw `<table>` strictly for inline multi-row editors or print layouts). |
 | **Pickers** | Use portal `<Autocomplete>` (`z-[70]`, flip-aware, capture-phase `Esc`, `sublabel`/`keywords`) for all dynamic entities; use `<select>` only for 2–6 closed enums. | Put master/dynamic data in `<select>` or allow dropdown `Esc` to close a parent `<Modal>`. |
