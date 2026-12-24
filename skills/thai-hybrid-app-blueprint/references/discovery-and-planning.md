@@ -39,7 +39,7 @@ Keep the exact structural craft (clean light neutral canvas `#f7f6f3`, crisp whi
   - การแพทย์ / คลินิก / สาธารณสุข: Clinical Teal (`teal-700`/`teal-800`) + Cool Slate
   - การเงิน / บัญชี / คลังองค์กร: Deep Slate/Blue (`blue-700`/`slate-800`)
 - **Semantic Status Colors**: Always paired with Thai text labels (Emerald = สำเร็จ/ปกติ, Amber = รอดำเนินการ/แจ้งเตือน, Blue = ข้อมูล/ประเภทขาออก, Red = ยกเลิก/ค้างชำระ/อันตราย, Stone = ปิดใช้งาน).
-- **Logo & Branding**: มีไฟล์โลโก้แล้วหรือต้องการ SVG/icon ชั่วคราว? ชื่อหน่วยงานที่แสดงบนหัวใบเสร็จ/Splash Screen?
+- **Logo & Branding**: ออกแบบโลโก้แนว **macOS/iOS Squircle App Icon** (`256×256` RGBA มุมโปร่งใส โค้ง ~22–24%, พื้น gradient ไล่เฉดสีแบรนด์บน→ล่าง + ขอบ inner bevel บาง ๆ + สัญลักษณ์กลางสีครีมออฟไวท์มินิมอล + เงานุ่ม) ให้ตรงกับโดเมน หรือใช้ไฟล์โลโก้ที่ผู้ใช้มี? ชื่อหน่วยงานที่แสดงบนหัวใบเสร็จ/Splash Screen?
 
 ### Dimension 4 — Core Modules, Entities & Lifecycles
 - รายการเมนูหลักและกลุ่มเมนูใน Sidebar (จัดกลุ่ม 3–5 กลุ่ม เช่น งานทะเบียน, งานการเงิน/กองทุน, งานโครงการ/สาธารณูปโภค, ข้อมูลหลัก, รายงานและตั้งค่า)
@@ -134,7 +134,7 @@ Create a dedicated `docs/` directory separated cleanly by audience and topic (ne
 
 ### 5.3 Design System Specification (`DESIGN.md`)
 Create `<project-root>/DESIGN.md` as the single source of truth for the project's visual language and UX rules:
-- Brand Identity & Domain Color Palette (exact Tailwind tokens + hex values for canvas `#f7f6f3`, recessed chrome `#efede8`, white surfaces, borders, primary accent + hover + tint, danger, and semantic status badges).
+- Brand Identity, Squircle Logo Spec (`256×256` RGBA PNG, ~22–24% corner radius, vertical brand gradient, inset highlight bevel, centered minimalist off-white motif with `16–18%` padding, `16px`–`64px` UI scale, Tauri icons & NSIS `150×57`/`164×314` bitmaps) & Domain Color Palette (exact Tailwind tokens + hex values for canvas `#f7f6f3`, recessed chrome `#efede8`, white surfaces, borders, primary accent + hover + tint, danger, and semantic status badges).
 - Typography (`IBM Plex Sans Thai` 400–700 offline `@fontsource`, `.font-mono-num` `tabular-nums`, heading/body/label scale).
 - Custom Frameless Desktop Chrome spec (`#app-splash`, `TitleBar` `h-10` with macOS traffic lights & `F11`, recessed `Bottom Status Bar` `h-8` on Login & Main shells, Collapsible Sidebar & Mobile Drawer).
 - Mandatory Component Contracts (`DataTable`, `Autocomplete` vs `<select>`, `Modal`, `ThaiDateInput`, custom `SweetAlert2`, `MasterDataReadinessBanner`, PDF Preview Modals & Rubber Stamps).

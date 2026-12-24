@@ -33,6 +33,31 @@ Keep the calm, crisp, high-contrast warm-paper desktop aesthetic while swapping 
   - Danger / Voided / Overdue / Error: `bg-red-100 text-red-700` (buttons `bg-red-600 hover:bg-red-700 text-white`)
   - Inactive / Neutral: `bg-stone-100 text-stone-600`
 
+### Brand Logo, Squircle Artwork & Desktop Icon Standard
+Design every project's app logo in the exact same cohesive **native macOS / iOS Squircle App Icon** aesthetic so it looks crisp at every scale from `16px` up to `512px`:
+- **Shape & Corner Geometry**: 1:1 square canvas with **transparent outer corners** (`32-bit RGBA PNG`) and smooth rounded-square / squircle corners at **~22%–24% corner radius** (e.g., `rx ≈ 56px` on `256×256`, `rx ≈ 115px` on `512×512`, `rx ≈ 230px` on `1024×1024`). Never leave white square corners or sharp `0px` edges.
+- **Background Gradient & Inner Bevel Rim**:
+  - Smooth **top-to-bottom vertical brand gradient** moving from bright saturated primary at the top to a deep rich shade at the bottom (e.g., Mill/Agri: `#e87a00` → `#6e2c00`; Village/Community: `#10b981` → `#064e3b` or `#6366f1` → `#312e81`; Clinic/Health: `#14b8a6` → `#134e4a`; Finance/Warehouse: `#2563eb` → `#1e3a8a`).
+  - Subtle **translucent inner highlight stroke** (`~1.5–2px` inset inside the squircle perimeter, brightest along the top/top-left edge and softly fading downward) for tactile depth.
+- **Foreground Motif & Breathing Room**:
+  - **Single bold, centered minimalist iconic silhouette** representing the domain (e.g., stylized rice stalk for a mill, village pavilion/house+leaf for village management, cross+pulse for clinic) rendered in **warm off-white / cream (`#fffef2` / `#fefcf5`)** with a subtle downward soft drop shadow (`rgba(0,0,0,0.28)`).
+  - Keep **16%–18% internal safe padding** on all 4 sides. **Never** put tiny text, busy multi-color clip-art, or hairline details that blur at `16px`–`20px`.
+- **Exact File Inventory & UI Sizes**:
+  - `logo.png` (root) & `public/logo.png`: **`256×256` RGBA PNG** (used by `<link rel="icon">`, `#app-splash`, and `<AppLogo>`).
+  - `src/components/AppLogo.tsx`: `<img src="/logo.png" width={size} height={size} alt={decorative ? "" : "<AppName>"} draggable={false} className="shrink-0 select-none object-contain ..." />`.
+  - Standard `<AppLogo size={...} />` scale across screens:
+    - `16px`: Mini desktop window mockup inside `LoginPage`
+    - `20px`: Custom desktop `<TitleBar>`
+    - `28px`: Mobile/Tablet top bar (`lg:hidden`)
+    - `32px`: `LoginPage` desktop form card header
+    - `36px`: Sidebar top brand card (`drop-shadow-xs`)
+    - `42px`: `LoginPage` left dark brand showcase (`drop-shadow-md`)
+    - `44px`: `SetupWizardPage` header
+    - `56px`: `LoginPage` narrow mobile header (`drop-shadow-md`)
+    - `64px`: `index.html` `#app-splash` & React boot screen (`drop-shadow-md`)
+  - **Tauri Desktop Icons (`src-tauri/icons/`)**: Generate from a `512×512` or `1024×1024` master squircle via `pnpm tauri icon` → `32x32.png`, `128x128.png`, `128x128@2x.png` (`256×256`), `icon.png` (`512×512`), `icon.ico`, `icon.icns`.
+  - **Windows NSIS Installer Branding (`src-tauri/nsis/`)**: Match the logo palette in `header.bmp` (**`150×57`**) and `sidebar.bmp` (**`164×314`**), paired with `installer.nsi`, `thai-strings.nsh`, and `maintenance-page.nsh`.
+
 ---
 
 ## 2. Zero-Flash Boot & Custom Desktop Window Chrome (Title Bar + Bottom Status Bar)

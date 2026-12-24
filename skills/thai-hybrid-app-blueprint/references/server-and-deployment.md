@@ -147,14 +147,48 @@ Structure the self-hosted stack modularly so one codebase serves LAN HTTP, Publi
 - Prunes files older than `BACKUP_RETENTION_DAYS` (default `14`).
 - Supports `--once` for immediate manual backup; otherwise schedules via BusyBox `crond -f -l 6` using `BACKUP_CRON` (default `0 2 * * *`).
 
-### 3.3 One-Stop Interactive Host Manager (`scripts/host-cli.mjs`) & 1-Line Installers
-- **`pnpm host`** (`@clack/prompts`, split cleanly into `scripts/host-cli/{docker,env,network,operations,wizard}.mjs` + `env.test.mjs`):
-  - **System Pre-Flight**: Verifies Node `>= 18`, Docker CLI, Docker Compose v2, Docker Daemon (offers auto-start Docker Desktop + 45s wait spinner on Windows/macOS), and presence of all 9 required Docker/deploy files.
-  - **Setup & Edit Wizards**: Selects Image Source (`ghcr` vs `build`), DB Mode (`local` Docker Postgres vs `external` URL), Proxy Mode (`http` LAN / `https` Caddy / `tunnel` Cloudflared), Web Write flag, Auto Backup schedule; auto-generates 48-char alphanumeric `JWT_SECRET`; rewrites `localhost`/`127.0.0.1` in `DATABASE_URL` to `host.docker.internal`; URL-encodes credentials; writes `.env.docker` with `mode: 0o600`; masks DB passwords in terminal output.
-  - **Operational Menus**: **Station Onboarding Card** (prints LAN IP, Public URL, and Desktop setup steps), One-Shot Tenant Bootstrap, Start/Stop/Restart, Status & Health, Logs Viewer, On-demand Backup/Restore, Update & Rebuild.
-- **1-Line OS Bootstrap Installers**:
-  - `deploy/install.ps1` (Windows `irm ... | iex`): Installs Git, Node LTS, Docker Desktop via `winget`, enables `pnpm`, clones/pulls repo, launches `pnpm host`.
-  - `deploy/install.sh` (Linux `curl -fsSL ... | bash`): Installs `git`/`curl`, Docker Engine + Compose v2, Node 22 LTS, `pnpm`, clones/pulls repo, launches `pnpm host < /dev/tty`.
+### 3.3 One-Stop Service Docker Host Manager (`pnpm host` / `scripts/host-cli.mjs`) & 1-Line Installers
+
+Build the complete interactive Thai terminal host manager with `@clack/prompts`, cleanly split across `scripts/host-cli.mjs` + `scripts/host-cli/{docker,env,network,operations,wizard}.mjs` + `env.test.mjs`:
+
+#### System Pre-Flight Gate (`runSystemPreflight`)
+Runs automatically on every `pnpm host` launch before showing the menu:
+1. Checks **Node.js `>= 18`**, **Docker CLI**, **Docker Compose v2**, **Docker Daemon**, and presence of all **9 required Docker/deploy files** (`Dockerfile`, `Dockerfile.web`, `docker-compose.yml`, `deploy/nginx/default.conf`, `deploy/docker-compose.{http,local-db,build}.yml`, `deploy/caddy/Caddyfile.template`, `deploy/scripts/auto-backup.sh`).
+2. When Docker CLI exists but Daemon is stopped on Windows/macOS, offers **1-click auto-start Docker Desktop** (`Docker Desktop.exe` / `open -a Docker`) with a `waitForDockerDaemon(45000, 2000)` spinner.
+
+#### Day-1 Setup & Deploy Wizard (5 Interactive Groups in `wizard.mjs`)
+1. **Group 1 — Docker Image Source (`IMAGE_SOURCE`)**:
+   - `prebuilt` *(Recommended)*: Pulls pre-built `ghcr.io/<owner>/<app>-api:latest` + `<app>-web:latest` (~30s deploy even on a **1 GB RAM VPS**; offers automatic fallback to local `build` if GHCR pull fails).
+   - `build`: Applies `-f deploy/docker-compose.build.yml` overlay to build `<app>-api:local` & `<app>-web:local` from local source.
+2. **Group 2 — PostgreSQL Database + Live Connection Test + Auto Daily Backup**:
+   - **`external` PostgreSQL**: Supports either field-by-field input (`Host`, `Port`, `Database`, `Username`, `Password`, `sslmode: prefer|require|disable`) OR full `DATABASE_URL` paste. Auto-detects `localhost`/`127.0.0.1`/`::1` and offers rewriting to `host.docker.internal` (URL-encoding credentials). Runs a **real live test from inside Docker's network** (`docker run --rm --add-host=host.docker.internal:host-gateway -e PGCONNECT_TIMEOUT=8 postgres:16-alpine psql <url> -tAc "SELECT version();"`) with retry / edit / fallback-to-local loop!
+   - **`local` Docker PostgreSQL 16**: Generates strong password; inspects `findLocalPostgresVolume()` for an existing `<app>_pgdata` volume and warns/offers volume removal if the password changed (preventing silent `unhealthy` API crashes).
+   - **Auto Daily Backup**: Prompts `AUTO_BACKUP_ENABLED` (`0 2 * * *` default, configurable retention `1–365` days, default `14`, writing atomic `deploy/backups/<app>_auto_*.sql.gz`).
+3. **Group 3 — Access Mode, Domain & HTTPS (`PROXY_MODE`, 3 Modes with Live Preflight)**:
+   - **`https` (VPS + Domain via Caddy Auto-HTTPS)**: Auto-fetches server Public IPv4 (`api.ipify.org` → `ipv4.icanhazip.com` → `ifconfig.me/ip`), displays required DNS `A` record, **verifies live DNS via `dns.resolve4(domain)`** until matched, checks ports `80`/`443` via `checkPortAvailable()`, detects **Linux UFW (`detectLinuxUfw`)** and offers automatic `ufw allow 80/tcp` & `443/tcp`, generates `deploy/caddy/Caddyfile` from template (`flush_interval -1` on SSE).
+   - **`tunnel` (LAN/NAT behind router, zero port forwarding)**: Prompts for `CLOUDFLARE_TUNNEL_TOKEN` + public hostname pointing to `http://web:80`.
+   - **`http` (LAN / Localhost)**: Prompts `HOST_PORT` (default `8080`), validates TCP port availability via `net.createServer()`, adds `-f deploy/docker-compose.http.yml`, exposes single-port Nginx proxy on `http://localhost:<port>` and all detected LAN IPv4 addresses (`os.networkInterfaces()`).
+4. **Group 4 — Security, Tokens & Web Capabilities**: Auto-generates 48-char alphanumeric `JWT_SECRET`, configures `WEB_WRITE_ENABLED` (Read-Only vs Read/Write), optional `BOOTSTRAP_TOKEN`, `CORS_ORIGINS`, and `LOG_FORMAT`.
+5. **Group 5 — Deploy, Health Poll, First-Tenant Bootstrap & Station Onboarding Card**:
+   - Writes `.env.docker` with `mode: 0o600` (masking DB passwords in terminal output).
+   - Brings up stack via composable `buildComposeArgs(config, ...)` (selecting overlays & profiles automatically) and polls `waitForHealth(url, 60000, 2000)`.
+   - Queries `/api/v1/web/config`; if `!is_initialized`, runs interactive **First-Tenant Bootstrap** (`POST /api/v1/setup/bootstrap` with `X-Bootstrap-Token`).
+   - Prints the **Station Onboarding Card** showing Web URL, Desktop Sync URL, LAN IPs, and exact steps to connect Desktop stations (`S1`, `S2`, ...).
+
+#### Day-2 Operations Menu (9 Actions in `operations.mjs`)
+1. `setup`: Re-run full Setup & Deploy Wizard.
+2. `edit_settings`: Granular single-setting editor (toggle `WEB_WRITE_ENABLED`, switch `IMAGE_SOURCE`, toggle Auto Backup, change port/domain/tunnel, edit `CORS_ORIGINS`, switch DB, rotate tokens, change `LOG_FORMAT`) → saves `.env.docker` and restarts immediately.
+3. `station_card`: Reprint Station Onboarding Card (URL, LAN IPs, Desktop setup steps).
+4. `status`: Runs `docker compose ps` + live `/health` + `/api/v1/web/config` summary box.
+5. `logs`: Service picker (`all`, `api`, `web`, `postgres`, `caddy`, `cloudflared`, `db-backup`) running `logs -f --tail=100`.
+6. `services`: `Start (up -d)`, `Restart`, `Stop`, `Down` (with confirmation clarifying DB volumes remain preserved).
+7. `backup`: Manual `.sql` dump (`pg_dump --clean --if-exists` via `exec -T postgres` for local OR ephemeral `postgres:16-alpine` container for external DB) + **Restore** supporting **both** `.sql` and gzipped `.sql.gz` files from Auto Daily Backup!
+8. `bootstrap`: Standalone idempotent First-Tenant Bootstrap (checks `is_initialized` first).
+9. `update`: Update & Rebuild supporting GHCR pull (`pull && up -d --force-recreate`), Cached Local Build (`up -d --build --force-recreate`), or Clean No-Cache Build (`build --no-cache && up -d --force-recreate`).
+
+#### 1-Line OS Bootstrap Installers
+- `deploy/install.ps1` (Windows `irm ... | iex`): Installs Git, Node LTS, Docker Desktop via `winget`, enables `pnpm`, clones/pulls repo, launches `pnpm host`.
+- `deploy/install.sh` (Linux `curl -fsSL ... | bash`): Installs `git`/`curl`, Docker Engine + Compose v2, Node 22 LTS, `pnpm`, clones/pulls repo, launches `pnpm host < /dev/tty`.
 
 ---
 
