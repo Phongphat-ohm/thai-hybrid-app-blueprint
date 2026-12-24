@@ -1,0 +1,158 @@
+---
+name: thai-hybrid-app-blueprint
+description: >-
+  Blueprint and execution workflow for building production-grade Thai-language
+  offline-first desktop and hybrid cloud management applications (Tauri v2 +
+  Rust Workspace + SQLite WAL + React 19 + TypeScript + Tailwind v4, with
+  optional Axum/PostgreSQL Cloud Sync and Browser Web View). Use when starting
+  a new domain management system (e.g., village administration, cooperative,
+  clinic, warehouse, school, mill, POS) modeled on this architecture, UX/UI
+  component suite, custom frameless desktop chrome (title bar + bottom status
+  bar), RBAC security model, and Thai document/reporting stack.
+---
+
+# Thai Hybrid Desktop & Cloud Management App Blueprint
+
+Build production-grade, Thai-first operational management applications modeled on a proven **Tauri v2 + Rust + SQLite (Offline-First) + React 19 + Tailwind CSS v4** architecture—optionally extended with **Rust Axum + PostgreSQL Cloud Sync (SSE + Transactional Outbox)**, a **Browser Web View**, and **PDPA-masked Public QR Portals**.
+
+This skill reproduces the full architecture, custom desktop window chrome, UX/UI component suite, micro-interactions, security model, and engineering discipline for **any target domain** (e.g., village information management, cooperative, clinic, warehouse, factory, school, POS) at 100% fidelity while adapting the brand palette, domain entities, and terminology.
+
+---
+
+## Core Architecture Snapshot
+
+| Layer | Technology & Role |
+| :--- | :--- |
+| **Project Kind** | Offline-First Native Desktop App (Tauri v2 + SQLite WAL) + optional Multi-Station Cloud Sync (Axum + PostgreSQL + SSE) + Responsive Browser Web View (`pnpm build:web`) + optional Public QR Portal |
+| **Desktop Chrome** | Frameless native window (`decorations: false`, `visible: false` → `show()`), inline zero-flash `#app-splash`, **custom frosted Title Bar (`h-10`)** with macOS traffic-light controls & `F11` fullscreen, and **custom recessed Bottom Status Bar (`h-8`)** showing sync/DB/station/pending/conflict state on both Login and Main shells |
+| **Desktop Backend** | Rust 2021 (`src-tauri`), `rusqlite` (`bundled`, `backup`, WAL, `foreign_keys = ON`), `argon2`, `chrono`, `uuid` (v7), `thiserror`, `tauri-plugin-dialog`, Tokio background sync worker |
+| **Shared Core Crate** | `crates/<app>-core` — Authoritative domain math/calculators, Argon2id auth, permission-based RBAC catalog (`PERMISSIONS`), validation, DTOs, state-machine & Hybrid Conflict Policy rules |
+| **Cloud Server (Optional)** | `crates/<app>-server` — Axum 0.8 + SQLx 0.8 (PostgreSQL 16+, pure-Rust `tls-rustls`) + Tower-HTTP (CORS, gzip, 10 MiB limit, security headers, dual sliding-window rate limiters) + JWT HS256 + rotating SHA-256 refresh tokens + per-tenant SSE broadcaster + 1-command `postgresql_embedded` local `dev_server` |
+| **Frontend UI** | React 19 + TypeScript 5.8 (`strict: true`) + Vite 6 + Tailwind CSS v4 (`@tailwindcss/vite`) + `lucide-react` + `@fontsource/ibm-plex-sans-thai` |
+| **Mandatory Primitives** | `<DataTable<T>>`, `<Autocomplete>` (portal + flip-aware + `Esc` capture), `<Modal>` (`Enter`/`Ctrl+Enter`/`Esc` + double-submit guard), `<ThaiDateInput>` (พ.ศ. calendar), Custom-themed `SweetAlert2` (`src/lib/swal.ts`), `<TitleBar>`, `<StatusBar>` / `<SyncStatusBar>`, `<MasterDataReadinessBanner>`, `<Loading>` (`Spinner`, `PageLoader`, `TableSkeleton`) |
+| **Documents, Analytics & CLI** | `pdfmake` + lazy-loaded embedded Thai TTF + vector-exact QR (`pdfQr.ts`) + `<canvas>` rubber stamps + stamp-only alignment print mode + 58/80mm thermal slips; `recharts`; batched `xlsx`/`.csv`; optional USB HID barcode scanner + Web Audio beeps; optional `@clack/prompts` one-stop self-hosting CLI (`pnpm host`) |
+
+---
+
+## Companion Skills & Interactive Questioning Protocol
+
+Whenever working on a project using this blueprint, actively orchestrate these **5 companion skills** alongside this skill (check which are installed in the workspace or global `~/.agents/skills` / `~/.gemini/config/skills` at kickoff):
+
+| Companion Skill | When & How to Activate |
+| :--- | :--- |
+| **`grilling` / `grill-me`** | **Phase 1 (Discovery)**: Drive relentless design-tree interviewing round by round until the decision frontier is empty—zero silent assumptions. |
+| **`ponytail`** | Load and follow its workflow/guidelines throughout design & implementation whenever installed. |
+| **`impeccable`** | **Phase 2–5 (UI/UX Craft)**: Shape visual hierarchy, typography, layout rhythm, polish, accessibility, and author `DESIGN.md`. |
+| **`antislop` / `anti-slop`** | **Phase 3–5 (UI/Copy/Code Hygiene)**: Enforce anti-slop UI, Thai copywriting, contrast/a11y, mobile reflow, and comment hygiene (resolve its mode first). |
+| **`ux-ui-pro`** | **Phase 2–5 (UX/UI Architecture)**: Apply pro-grade UX flows, component craft, and visual review across all screens and modals. |
+
+- If any companion skill is **installed**, load and apply it at its phase automatically.
+- If any companion skill is **not installed** in the current environment, inform the user via a clickable multiple-choice prompt offering to install it (`npx skills add ...`) or proceed using the built-in specs in `references/ux-ui-and-components.md`.
+- **Mandatory Clickable Questions (`ask_question`)**: Whenever interviewing the user, grilling decisions, or requesting choices (Phase 1, Phase 2 gates, ambiguity resolution), **ALWAYS use the interactive clickable multiple-choice tool (`ask_question`)** with clear Thai options and a `(Recommended)` default first—**never** force the user to manually type long plain-text answers when clickable choices fit (the UI automatically provides an "Other" box if they want custom input).
+
+---
+
+## Mandatory Execution Workflow
+
+Execute these 5 phases **in strict order**. Never skip Phase 1 or Phase 2.
+
+### Phase 1 — Relentless Discovery Interview via Clickable Choices (Before Any Code or Plan)
+
+Load **`grilling` / `grill-me`** (if installed) and read [`references/discovery-and-planning.md`](./references/discovery-and-planning.md). Interview the user in **structured Thai rounds (2–4 rounds, 2–4 clickable questions per round using `ask_question`)** until every ambiguity across all **9 discovery dimensions** is resolved:
+1. **Domain Identity & Actors** (org type, app name, roles, end-to-end workflows)
+2. **Deployment Topology** (Standalone Offline Desktop vs Hybrid Cloud Sync + Web View + Public QR Portal)
+3. **Visual Theme & Brand Palette** (warm stone vs cool slate canvas + domain accent family + logo + window chrome details)
+4. **Core Entities, Lifecycles & State Machines** (stages, statuses, void/refund rules, snapshot fields)
+5. **Master Data & Running Numbers** (prerequisite registries for `<MasterDataReadinessBanner>`, Thai Buddhist Year-Month & station-scoped codes)
+6. **Domain Calculations, Ledgers & Invariants** (authoritative formulas, rounding modes, append-only ledgers, non-negative/custody rules)
+7. **Documents, Reports, Exports & Hardware** (A4/A5 PDFs, 58/80mm thermal slips, QR, canvas rubber stamps, stamp-only overlay printing, Recharts dimensions, Excel/CSV columns, USB scanner)
+8. **RBAC Permission Matrix, Audit & PDPA** (`<module>.view/create/edit/void/export/manage`, default operator template, 3-state overrides, sensitive audit events, public QR masking)
+9. **Backup, Packaging & Hosting** (daily auto backup, Windows NSIS installer, Docker Compose + `pnpm host` CLI / PaaS)
+
+**Completion criterion**: All 9 dimensions have explicit user answers (or confirmed defaults) and zero core domain rules are left guessed.
+
+---
+
+### Phase 2 — Architecture & Domain Blueprint Plan + Project Charter Artifacts (Approval Gate)
+
+Synthesize Phase 1 into a complete Blueprint Plan covering:
+- **System Topology & Crate/Folder Structure** (exact crate names, `com.<app>.app` identifier, data dir, optional Cloud/Web/CLI modules)
+- **Design System Token Sheet** (canvas, chrome `#efede8`, surface, border, primary accent, danger, status badges, font stack, custom Swal class prefix)
+- **Database Schema & State Machines** (SQLite + optional PostgreSQL tables, UUIDv7/sync columns, indexes, snapshot columns, append-only ledgers, running numbers)
+- **RBAC Permission Catalog & Navigation Map** (`PERMISSIONS`, `TAB_PERMISSION_MAP`, collapsible sidebar groups, keyboard shortcuts `Alt+1..0`, `F2`, `F3`, `F11`)
+- **Complete Page, Modal & Document Inventory** (every `<DataTable>`, `<Autocomplete>`, `<Modal>`, `<ThaiDateInput>`, PDF template, chart, and export)
+- **Phased Implementation Roadmap & Verification Plan**
+
+Present the Blueprint Plan and **wait for explicit user approval** before creating code.
+
+**Mandatory First-Time Project Charter Artifacts** (create immediately upon approval, before feature coding, per [`references/discovery-and-planning.md`](./references/discovery-and-planning.md)):
+1. **`plans.html`** (root) — Standalone interactive Thai HTML project tracker board (Phases, Task IDs, layer tags, target file chips, status dropdown `pending`/`in_progress`/`done`/`blocked`, live progress bar, filters, `localStorage` persistence). Update task statuses in `plans.html` as phases complete.
+2. **`docs/` folder** — Structured documentation hub initialized early and kept synchronized with real code: `docs/README.md`, `docs/architecture-and-api.md`, `docs/database-schema.md`, `docs/user-guide.md`, `docs/operations-guide.md`, and `docs/hosting-guide.md` (if Hybrid/Web).
+3. **`DESIGN.md`** (root) — Authoritative Design System specification for the target domain (brand tokens, surface hierarchy, `IBM Plex Sans Thai` + `.font-mono-num`, custom TitleBar & Bottom Status Bar chrome, component rules, status badge semantics, print/PDF rules, contrast targets).
+4. **`AGENTS.md`** (root) — Project-specific AI engineering rules (`Project UI Rules` + `Security & Backend Rules` + `File Organization Rules`) so every future session maintains 100% parity.
+
+**Completion criterion**: User approves the Blueprint Plan, and `plans.html`, `docs/`, `DESIGN.md`, and `AGENTS.md` exist in the repository before application code is written.
+
+---
+
+### Phase 3 — Scaffold, Custom Chrome, Design System & Core Foundation
+
+Read all applicable implementation references before writing foundation code:
+- UI/UX, custom chrome, pages, modals, PDFs & micro-interactions: [`references/ux-ui-and-components.md`](./references/ux-ui-and-components.md)
+- Workspace, Rust core/Tauri, SQLite, transport adapter & offline-first sync: [`references/architecture-and-backend.md`](./references/architecture-and-backend.md)
+- Cloud server internals, reverse proxy SSE rules, Docker/PaaS/CLI & CI/CD (when Hybrid/Web enabled): [`references/server-and-deployment.md`](./references/server-and-deployment.md)
+- Security, integrity & DO/DON'T audit checklist: [`references/security-and-guardrails.md`](./references/security-and-guardrails.md)
+
+Build the foundation completely before domain features:
+1. Initialize Cargo Workspace (`crates/<app>-core`, `src-tauri`, and `crates/<app>-server` if hybrid) + Vite 6 / React 19 / TS 5.8 / Tailwind CSS v4 (`pnpm`).
+2. Configure Tauri v2 (`tauri.conf.json`: strict CSP, frameless hidden window, Thai+English NSIS config; least-privilege `capabilities/default.json`).
+3. Build SQLite layer (`WAL`, `foreign_keys = ON`, dev/release `.dev` isolation, additive `migrations.rs`, `with_transaction` `IMMEDIATE`, dual error logging `logs/error.log` + `error_logs`, `audit_logs`, daily online backup thread).
+4. Build Argon2id auth, permission-based RBAC (`PERMISSIONS`, `roles`, `role_permissions`, `user_permission_overrides`, escalation + last-super-admin guards), and First-Run Setup Wizard (zero seeded passwords).
+5. Build the complete frontend design system, custom desktop chrome (`index.html` `#app-splash`, frameless `<TitleBar>`, recessed bottom `<StatusBar>` / `<SyncStatusBar>`), split-screen `<LoginPage>`, mandatory `must_change_password` gate, collapsible Sidebar + Mobile Drawer, Transport Adapter, and **all** mandatory primitives (`DataTable`, `Autocomplete`, `Modal`, `ThaiDateInput`, `swal.ts`, `format.ts`, `permissions.ts`, `Loading`, `AppLogo`)—strictly following the **Modular File Separation Rules** in [`references/architecture-and-backend.md`](./references/architecture-and-backend.md) (separate files per page, modal, PDF generator, Rust command group, route group, and doc; zero God files).
+6. Keep `plans.html`, `docs/`, `DESIGN.md`, and `AGENTS.md` synchronized as foundation files land.
+
+**Completion criterion**: App boots with zero flash into custom frameless chrome, completes First-Run Setup Wizard, logs in with Argon2id + RBAC, enforces `must_change_password`, displays both custom TitleBar and Bottom StatusBar, and passes `pnpm build` + `cargo test --workspace`.
+
+---
+
+### Phase 4 — Domain Modules, Documents, Access Control, Sync & Web View
+
+Implement each approved milestone end-to-end:
+1. **Master Data & Readiness Banner**: Soft-deactivation (`is_active`), unique uppercase codes, `<DataTable>`, `<Autocomplete>`, and Dashboard `<MasterDataReadinessBanner>`.
+2. **Core Operational Workflows**: Authoritative Rust calculators & state machines in `crates/<app>-core` (TS preview mirror only), `F2`/`Ctrl+N` primary entry & `F3`/`Ctrl+K` quick-lookup/scan bar, transactional writes + `audit_logs` + snapshot columns + station-scoped running numbers, multi-stage void guards.
+3. **PDF Preview Modals, Charts & Exports**: Lazy-loaded `pdfmake` + Thai TTF + vector-exact `pdfQr.ts` + `<canvas>` rubber stamps + slam animation + optional stamp-only alignment mode + thermal 58/80mm modal (`Ctrl+P`/`Ctrl+S`), `recharts`, and batched `xlsx`/`.csv` exports confined to `exports/`.
+4. **Access Control & Settings**: Dedicated `AccessControlPage` (Users + 3-state Override Matrix + Roles grouped checkbox matrix) and 2-column `SettingsPage` (General, Printing/Signers, Password, Audit Log, Error Log, Backup/Restore with native `.db` dialog, Two-Tier Reset requiring `"RESET"` + Admin Password + safety snapshot).
+5. **Hybrid Cloud Sync, Web View & Hosting Stack (if selected)**: Follow [`references/server-and-deployment.md`](./references/server-and-deployment.md) to implement Transactional Outbox (`db/outbox.rs`), Tokio sync worker (Immediate Push + SSE + 30s fallback), Hybrid Conflict Policy + Conflict Queue UI, 4-step Legacy Migration Wizard with parity checks, `crates/<app>-server` (with `dev_server` example, 3 auth extractors, dual rate limiters, SSE broadcaster), `HttpApiTransport` + `RuntimeCapabilities` (`readOnlyMode` default on Web), dual multi-stage Dockerfiles (`Dockerfile` + `Dockerfile.web`), SSE-safe Nginx/Caddy configs, composable `docker-compose.yml` overlays/profiles + `auto-backup.sh`, `pnpm host` CLI + OS installers, `railway.toml` / `public/_headers`, and GitHub Actions (`ci.yml` + `docker-publish.yml`).
+
+**Completion criterion**: Every module in the approved Blueprint Plan works end-to-end across UI, transport, backend validation, persistence, audit logs, and tests.
+
+---
+
+### Phase 5 — Hardening, Documentation Sync, DO/DON'T Audit & Finish Gate
+
+Audit every file against [`references/security-and-guardrails.md`](./references/security-and-guardrails.md) and [`references/ux-ui-and-components.md`](./references/ux-ui-and-components.md), update `plans.html` (all completed tasks marked `done`) and `docs/*.md` to reflect final implemented schema/commands/APIs, then pass all verification commands:
+- `pnpm build` (Desktop TS + Vite)
+- `pnpm build:web` (if Web View enabled — verify `dist-web/_headers` & `_redirects`)
+- `cargo test --workspace` (Core math, RBAC, SQLite transactions/backups, and PG/Sync simulation if hybrid)
+
+**Completion criterion**: Zero build/type/test failures, `plans.html` + `docs/` + `DESIGN.md` + `AGENTS.md` are up to date, and 100% compliance across the UI/UX, Custom Chrome, File Hygiene, and Security checklists.
+
+---
+
+## High-Level DO THIS / DON'T DO THIS Quick Card
+
+> Full rules and checklists live in [`references/ux-ui-and-components.md`](./references/ux-ui-and-components.md) and [`references/security-and-guardrails.md`](./references/security-and-guardrails.md).
+
+| Area | DO THIS | DON'T DO THIS |
+| :--- | :--- | :--- |
+| **Interview & Companion Skills** | Always use **`grilling`/`grill-me`**, **`ponytail`**, **`impeccable`**, **`antislop`**, and **`ux-ui-pro`** at their phases, and ask all Phase 1 / decision questions via **clickable multiple-choice (`ask_question`)** with `(Recommended)` first. | Dump long plain-text question walls that force the user to type answers manually, or skip installed companion UI/UX skills. |
+| **Planning & Docs** | On first-time project start, run the 9-dimension Thai Discovery Interview, get Blueprint approval, and create `plans.html`, `docs/` (`README`, `architecture-and-api`, `database-schema`, `user-guide`, `operations-guide`, `hosting-guide`), `DESIGN.md`, and `AGENTS.md` before coding. | Jump straight into coding with guessed domain rules, skip `plans.html`/`docs/`/`DESIGN.md`/`AGENTS.md`, or leave docs stale at the end. |
+| **File Organization** | Enforce strict modular file separation: 1 file per page, per modal, per PDF generator, per hook, per Rust command/route module, and per doc category. | Dump multiple modals, PDF generators, calculators, API types, or Rust command domains into giant monolithic God files. |
+| **Desktop Chrome** | Use frameless window (`decorations: false`, `visible: false`), `#app-splash`, custom frosted `<TitleBar>` (traffic lights, drag region, `F11`), and matching recessed bottom `<StatusBar>` / `<SyncStatusBar>` on both Login and Main shells. | Leave default OS window borders, skip the bottom status bar, or flash a blank white WebView on startup. |
+| **Tables** | Render every list/history/master/audit/report table with `<DataTable<T>>` (`sortValue`, `searchValue`, `filterSlot`, pagination, `<TableSkeleton>`, `.font-mono-num`). | Hand-build `<table>` for list views (reserve raw `<table>` strictly for inline multi-row editors or print layouts). |
+| **Pickers** | Use portal `<Autocomplete>` (`z-[70]`, flip-aware, capture-phase `Esc`, `sublabel`/`keywords`) for all dynamic entities; use `<select>` only for 2–6 closed enums. | Put master/dynamic data in `<select>` or allow dropdown `Esc` to close a parent `<Modal>`. |
+| **Dates & Dialogs** | Use `<ThaiDateInput>` (พ.ศ. display, ISO storage), `<Modal>` (Enter/Ctrl+Enter/Esc + `!saving` guard), and custom-themed `swal.*`. | Use `<input type="date">`, `window.alert`, `window.confirm`, `window.prompt`, or unguarded submit handlers. |
+| **Documents & QR** | Lazy-load `pdfmake` + Thai TTF, use vector-exact `pdfQr.ts`, `<canvas>` stamps, `Ctrl+P`/`Ctrl+S` preview modal, and batched `xlsx` export. | Bundle giant font files eagerly on startup or rely on `pdfmake`'s shrunk default QR sizing. |
+| **Domain Math & State** | Compute persisted math & state machines authoritatively in Rust `crates/<app>-core`; mirror in TS only for live preview; store `*_snapshot` columns. | Trust client-computed totals, allow invalid state jumps, or mutate historical ledger rows. |
+| **Auth & RBAC** | Enforce `require_permission` in Rust on every protected command/route; Argon2id; First-Run Setup Wizard; 3-state overrides; escalation & last-super-admin guards. | Seed `admin`/`admin1234`, rely on frontend-only permission checks, or allow deleting the last `super_admin`. |
+| **DB & Filesystem** | Use parameterized SQL, `IMMEDIATE` transactions, additive migrations, dual error log, `audit_logs`, sanitized filenames, canonicalized `exports/` open check, and pre-restore/pre-reset safety backups. | Interpolate SQL, overwrite live DBs without safety snapshots, allow `../` paths, or let local `.db` restore overwrite Cloud in Online mode. |

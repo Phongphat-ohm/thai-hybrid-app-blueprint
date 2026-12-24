@@ -1,0 +1,176 @@
+# Cloud Sync Server, Reverse Proxy, Self-Hosting & PaaS Deployment Blueprint
+
+Load this reference whenever the project enables **Hybrid Cloud Sync**, **Browser Web View**, **Public QR Portal**, or **Self-Hosted / PaaS Deployment**. Every crate, environment variable, reverse-proxy rule, Docker overlay, and CI workflow below is verified for production parity.
+
+---
+
+## 1. Cloud Server Crate (`crates/<app>-server`)
+
+### 1.1 Exact Rust Dependencies (`crates/<app>-server/Cargo.toml`)
+- **Workspace Shared Core**: `<app>-core = { path = "../<app>-core" }` (Argon2id, RBAC `PERMISSIONS`, calculators, validation, `sync_rules`, `CoreError`).
+- **HTTP & Async Runtime**:
+  - `axum = { version = "0.8", features = ["macros"] }`
+  - `tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }`
+  - `tokio-stream = { version = "0.1", features = ["sync"] }`, `futures-core = "0.3"`
+  - `tower = { version = "0.5", features = ["util"] }`
+  - `tower-http = { version = "0.6", features = ["cors", "compression-gzip", "trace", "limit"] }`
+- **Database (Pure-Rust TLS — zero OpenSSL dev dependency)**:
+  - `sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "uuid", "chrono", "json"] }`
+- **Auth & Crypto**:
+  - `jsonwebtoken = "9"` (HS256 access tokens)
+  - `sha2 = "0.10"`, `base64 = "0.22"`, `rand = "0.8"` (32-byte URL-safe rotating refresh tokens stored as SHA-256 hex)
+- **Observability & Env**:
+  - `tracing = "0.1"`, `tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }`, `dotenvy = "0.15"`
+- **Dev / Integration Testing**:
+  - `postgresql_embedded = "0.22"` (powers 1-command zero-Docker `dev_server` AND isolated Postgres tests)
+  - `http-body-util = "0.1"`, `reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }`
+
+### 1.2 Startup, Configuration & Graceful Shutdown (`src/main.rs`, `src/config.rs`)
+- Load `.env` via `dotenvy::dotenv()` (OS environment variables take precedence).
+- Initialize `tracing_subscriber` with `EnvFilter` (`RUST_LOG`) and `LOG_FORMAT=json` (Docker/PaaS) or `pretty` (local dev).
+- **Bind Address Resolution Precedence**:
+  1. Explicit `BIND_ADDR` (if non-empty, e.g., `127.0.0.1:8080`)
+  2. Platform-injected `PORT` (`0.0.0.0:$PORT` — Railway / Fly.io / Render compatibility)
+  3. Fallback `0.0.0.0:8080`
+- **Complete Environment Contract (`.env.example`)**:
+  - `DATABASE_URL` (**required**, non-empty; `?sslmode=require` on managed cloud Postgres)
+  - `JWT_SECRET` (**required**, length `>= 32` characters)
+  - `BIND_ADDR` / `PORT`
+  - `CORS_ORIGINS` (comma-separated allowlist in production; empty logs a warning and allows `*` for local dev only)
+  - `BOOTSTRAP_TOKEN` (optional `X-Bootstrap-Token` header guarding one-shot `POST /api/v1/setup/bootstrap`)
+  - `ACCESS_TOKEN_TTL_SECS` (default `900`s = 15 min, min `60`)
+  - `REFRESH_TOKEN_TTL_DAYS` (default `30` days, min `1`)
+  - `DB_MAX_CONNECTIONS` (default `16`, `PgPoolOptions::acquire_timeout(10s)`)
+  - `RUN_MIGRATIONS` (default `true`; runs compile-time embedded `sqlx::migrate!("./migrations")`)
+  - `AUTH_RATE_LIMIT_MAX` (`30`) / `AUTH_RATE_LIMIT_WINDOW_SECS` (`60`)
+  - `PUBLIC_QR_RATE_LIMIT_MAX` (`60`) / `PUBLIC_QR_RATE_LIMIT_WINDOW_SECS` (`60`)
+  - `WEB_WRITE_ENABLED` (default `false` — keeps Web View Read-Only unless explicitly enabled)
+  - `LOG_FORMAT` (`pretty` | `json`), `RUST_LOG`
+- **Graceful Shutdown**: `axum::serve(listener, app).with_graceful_shutdown(...)` listening via `tokio::select!` for both `ctrl_c` and Unix `SIGTERM`.
+
+### 1.3 Router, Middleware, Rate Limiter & Error Contract (`src/lib.rs`, `src/state.rs`, `src/error.rs`)
+- **Router Layer Stack**:
+  - `GET /health`: executes `SELECT 1` against `PgPool`; returns `{ status: "ok", version, db: "ok" }` or `503 Service Unavailable`.
+  - `GET /api/v1/web/config`: minimal unauthenticated boot endpoint exposing ONLY `{ is_initialized, <org>_name, read_only_mode, version, capabilities }` (`WebFeatureCapabilities::from_write_flag(web_write_enabled)`).
+  - Global middleware layers on `Router`:
+    1. `security_headers_middleware`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`
+    2. `RequestBodyLimitLayer::new(10 * 1024 * 1024)` (10 MiB max for migration/sync batches)
+    3. `CompressionLayer::new()` (gzip)
+    4. `CorsLayer` (methods `GET/POST/PUT/DELETE/OPTIONS`; headers `Authorization`, `Content-Type`, `Accept`, `X-Bootstrap-Token`; explicit origin list in production)
+    5. `TraceLayer::new_for_http()`
+- **3 Typed Axum Auth Extractors (`src/middleware/auth.rs`)**:
+  1. `AuthContext`: Parses `Authorization: Bearer <jwt>` → live DB query joining `users` + `roles` + `role_permissions` + `user_permission_overrides` (verifying `is_active = true`, `deleted_at IS NULL`, `must_change_password = false`). Exposes:
+     - `require_permission(perm)` / `require_any_permission(perms)`
+     - **`ensure_web_write_allowed(web_write_enabled)`**: permits Desktop stations (`device_id.is_some()`), blocks Browser Web View (`device_id.is_none()`) with `403` when `WEB_WRITE_ENABLED=false`.
+  2. `AuthContextAllowPasswordChange`: Used strictly on `/auth/me`, `/auth/logout`, `/auth/change-password`.
+  3. `SseAuthContext`: Accepts `Authorization: Bearer` header **or** `?access_token=` query param (required for browser `EventSource`).
+- **Dual Sliding-Window `RateLimiter` (`src/state.rs`)**: Separate `auth_limiter` and `public_qr_limiter` instances using `Mutex<HashMap<String, VecDeque<Instant>>>` with periodic stale-bucket eviction whenever `buckets.len() > 4096`.
+- **Structured Thai JSON Errors (`src/error.rs`)**: Every failure returns `{ "error": { "code": "<UPPER_SNAKE>", "message": "<polite Thai message>" } }`. Automatically maps PostgreSQL SQLSTATE codes (`23505` unique → `409 CONFLICT`, `23503` FK → `400 BAD_REQUEST`, `23514` check → `400 BAD_REQUEST`) and logs internal/DB details only to `tracing::error!`.
+
+### 1.4 Real-Time SSE & Sync Routes (`services/broadcaster.rs`, `routes/stream.rs`, `routes/sync.rs`)
+- **Per-Tenant Broadcaster**: `RwLock<HashMap<Uuid, broadcast::Sender<SyncNotification>>>` (capacity `256` per tenant).
+- **Push → Broadcast**: `POST /api/v1/sync/push` processes idempotent batches via `sync_engine::process_push_batch`; whenever `applied_count > 0`, calls `state.broadcaster.notify(tenant_id, latest_seq, device_id)`.
+- **Pull**: `GET /api/v1/sync/pull?cursor=<seq>&limit=<200>` returns ordered delta events after `cursor`.
+- **SSE Stream (`GET /api/v1/sync/stream`)**:
+  - Sends initial `event: connected` with `{ tenant_id, latest_seq }`.
+  - Streams `event: sync_update` for every broadcast notification.
+  - Emits `event: resync` on `RecvError::Lagged(skipped)` so clients recover cleanly without missing deltas.
+  - Configures `KeepAlive::new().interval(Duration::from_secs(20)).text("heartbeat")` to keep proxies/tunnels alive.
+
+### 1.5 One-Command Zero-Docker Local Dev Server (`examples/dev_server.rs`)
+- Provide `pnpm server:dev` (`cargo run -p <app>-server --example dev_server`):
+  - Uses `DATABASE_URL` if set; otherwise auto-downloads/starts persistent `postgresql_embedded` locally, creates `<app>_dev` database, runs `MIGRATOR`, serves `127.0.0.1:8080`, and stops Postgres cleanly on `Ctrl+C`.
+
+---
+
+## 2. Containerization & Reverse Proxy Specifications
+
+### 2.1 API Multi-Stage `Dockerfile`
+1. **Builder (`rust:1-slim-bookworm`)**:
+   - Generate a container-scoped `Cargo.toml` including **only** `crates/<app>-core` and `crates/<app>-server` (excluding `src-tauri` so GUI/WebKit packages are never built!).
+   - Copy `crates/<app>-core` and `crates/<app>-server` (including `migrations/`).
+   - Run `cargo build --release -p <app>-server --bin <app>-server && strip /app/target/release/<app>-server`.
+2. **Runtime (`debian:bookworm-slim`)**:
+   - Install `ca-certificates` + `curl`; create dedicated non-root system group/user (`<app>`).
+   - Copy stripped binary to `/usr/local/bin/<app>-server`, switch to `USER <app>`.
+   - `ENV PORT=8080 RUN_MIGRATIONS=true LOG_FORMAT=json RUST_LOG=<app>_server=info,tower_http=info`.
+   - `HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD curl -fsS "http://127.0.0.1:${PORT:-8080}/health" || exit 1`.
+
+### 2.2 Web View Multi-Stage `Dockerfile.web`
+1. **Builder (`node:22-slim`)**:
+   - `corepack enable && corepack prepare pnpm@10 --activate`, `pnpm install --frozen-lockfile`.
+   - Set **`ENV VITE_API_BASE_URL=""`** so the Web View makes same-origin `/api/v1/*` requests through Nginx (eliminating cross-origin CORS complexity in self-hosted stacks).
+   - Run `pnpm build:web` (outputs `dist-web/`).
+2. **Runtime (`nginx:1.27-alpine`)**:
+   - Replace default config with `deploy/nginx/default.conf`, copy `dist-web` to `/usr/share/nginx/html`.
+   - `HEALTHCHECK` via `wget -qO- http://127.0.0.1:80/health`.
+
+### 2.3 Mandatory Reverse Proxy SSE & Cache Rules
+- **Nginx (`deploy/nginx/default.conf`)**:
+  - `client_max_body_size 12m;` (gives headroom above the 10 MiB API limit for migration batches).
+  - `gzip on;` for text/css/json/js/xml/svg (`gzip_min_length 1024`).
+  - **CRITICAL — SSE Location (`location = /api/v1/sync/stream`)**:
+    - `proxy_pass http://api:8080; proxy_http_version 1.1; proxy_set_header Connection "";`
+    - `proxy_buffering off; proxy_cache off; add_header X-Accel-Buffering no;`
+    - `proxy_read_timeout 3600s; proxy_send_timeout 3600s;`
+  - `location /api/` → `http://api:8080` (`proxy_read_timeout 120s`, forward `Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`).
+  - `location = /health` → `http://api:8080/health`.
+  - `location /assets/` → `expires 1y; add_header Cache-Control "public, immutable"; try_files $uri =404;`
+  - `location = /index.html` & `location /` (SPA `try_files $uri $uri/ /index.html`) → **`Cache-Control: no-cache, no-store, must-revalidate`** so browsers immediately pick up newly deployed Vite asset hashes!
+- **Caddy (`deploy/caddy/Caddyfile.template`)**:
+  - `encode gzip`
+  - **CRITICAL — SSE Handler**: `@sse path /api/v1/sync/stream` → `reverse_proxy api:8080 { flush_interval -1 }`
+  - `handle /api/*` and `handle /health` → `reverse_proxy api:8080`
+  - Fallback `handle` → `reverse_proxy web:80`
+
+---
+
+## 3. Composable Self-Hosted Docker Stack & Automated DB Backups
+
+### 3.1 Base `docker-compose.yml` + 3 Overlays + 4 Profiles
+Structure the self-hosted stack modularly so one codebase serves LAN HTTP, Public HTTPS (Caddy), Zero-Port Cloudflare Tunnel, Local Postgres, and External Managed Postgres (Supabase/Neon/RDS):
+- **Base services (`docker-compose.yml`)**:
+  - `api`: defaults to GHCR image (`${API_IMAGE:-ghcr.io/<owner>/<app>-api:latest}`), `env_file: .env.docker`, `extra_hosts: ["host.docker.internal:host-gateway"]` (allows reaching host-installed Postgres), `/health` healthcheck.
+  - `web`: defaults to GHCR image (`${WEB_IMAGE:-ghcr.io/<owner>/<app>-web:latest}`), `depends_on: api (service_healthy)`, `/health` healthcheck.
+- **Profiles**:
+  - `local-db`: `postgres:16-alpine` with named volume `<app>_pgdata` + `pg_isready` healthcheck.
+  - `https`: `caddy:2-alpine` mounting `./deploy/caddy/Caddyfile:ro` on ports `80`, `443`, `443/udp`.
+  - `tunnel`: `cloudflare/cloudflared:latest` (`tunnel --no-autoupdate run --token "${CLOUDFLARE_TUNNEL_TOKEN}"`) — zero open firewall ports!
+  - `auto-backup`: `postgres:16-alpine` running `deploy/scripts/auto-backup.sh` with `./deploy/backups:/backups`.
+- **Overlay Files (`deploy/`)**:
+  - `deploy/docker-compose.build.yml`: builds `api` (`Dockerfile`) & `web` (`Dockerfile.web`) locally (`IMAGE_SOURCE=build`).
+  - `deploy/docker-compose.http.yml`: publishes `${HOST_PORT:-8080}:80` on `web` (`PROXY_MODE=http`).
+  - `deploy/docker-compose.local-db.yml`: adds `api.depends_on.postgres: service_healthy` (`DB_MODE=local`).
+
+### 3.2 Atomic Scheduled PostgreSQL Backups (`deploy/scripts/auto-backup.sh`)
+- Runs `pg_dump "$DATABASE_URL" --clean --if-exists | gzip -9 > "$TMP_FILE" && mv "$TMP_FILE" "$OUT_FILE"` (atomic write; deletes `.tmp` on failure).
+- Prunes files older than `BACKUP_RETENTION_DAYS` (default `14`).
+- Supports `--once` for immediate manual backup; otherwise schedules via BusyBox `crond -f -l 6` using `BACKUP_CRON` (default `0 2 * * *`).
+
+### 3.3 One-Stop Interactive Host Manager (`scripts/host-cli.mjs`) & 1-Line Installers
+- **`pnpm host`** (`@clack/prompts`, split cleanly into `scripts/host-cli/{docker,env,network,operations,wizard}.mjs` + `env.test.mjs`):
+  - **System Pre-Flight**: Verifies Node `>= 18`, Docker CLI, Docker Compose v2, Docker Daemon (offers auto-start Docker Desktop + 45s wait spinner on Windows/macOS), and presence of all 9 required Docker/deploy files.
+  - **Setup & Edit Wizards**: Selects Image Source (`ghcr` vs `build`), DB Mode (`local` Docker Postgres vs `external` URL), Proxy Mode (`http` LAN / `https` Caddy / `tunnel` Cloudflared), Web Write flag, Auto Backup schedule; auto-generates 48-char alphanumeric `JWT_SECRET`; rewrites `localhost`/`127.0.0.1` in `DATABASE_URL` to `host.docker.internal`; URL-encodes credentials; writes `.env.docker` with `mode: 0o600`; masks DB passwords in terminal output.
+  - **Operational Menus**: **Station Onboarding Card** (prints LAN IP, Public URL, and Desktop setup steps), One-Shot Tenant Bootstrap, Start/Stop/Restart, Status & Health, Logs Viewer, On-demand Backup/Restore, Update & Rebuild.
+- **1-Line OS Bootstrap Installers**:
+  - `deploy/install.ps1` (Windows `irm ... | iex`): Installs Git, Node LTS, Docker Desktop via `winget`, enables `pnpm`, clones/pulls repo, launches `pnpm host`.
+  - `deploy/install.sh` (Linux `curl -fsSL ... | bash`): Installs `git`/`curl`, Docker Engine + Compose v2, Node 22 LTS, `pnpm`, clones/pulls repo, launches `pnpm host < /dev/tty`.
+
+---
+
+## 4. Managed PaaS, Static Web View & GitHub Actions CI/CD
+
+### 4.1 Managed PaaS Option (Railway / Fly.io + Cloudflare Pages)
+- **`railway.toml`** (API): `builder = "DOCKERFILE"`, `dockerfilePath = "Dockerfile"`, `healthcheckPath = "/health"`, `healthcheckTimeout = 30`, `restartPolicyType = "ON_FAILURE"`, `restartPolicyMaxRetries = 5`. Leave `BIND_ADDR` unset so the server binds `0.0.0.0:$PORT`.
+- **Static Web View Hosting** (Cloudflare Pages / Netlify): Build command `pnpm build:web`, output directory `dist-web`, env `VITE_API_BASE_URL=https://api.<domain>`, automatically shipping:
+  - `public/_headers`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, strict `Content-Security-Policy` (`frame-ancestors 'none'`, `blob:`/`data:` for PDF/img/font only), immutable `/assets/*`, `no-cache` `/index.html`.
+  - `public/_redirects`: `/* /index.html 200`.
+
+### 4.2 GitHub Actions Workflows (`.github/workflows/`)
+1. **`ci.yml`** (on push to `main` & PRs, `concurrency` cancel-in-progress):
+   - `frontend`: `pnpm install --frozen-lockfile` → `pnpm build` → `pnpm build:web` → verify `dist-web/{index.html,_headers,_redirects}`.
+   - `rust-core-and-server`: PostgreSQL 16 service container → `cargo test -p <app>-core` → `cargo test -p <app>-server --lib` → isolated test DBs for `pg_migrations`, `api_integration`, and `sync_simulation` (`--include-ignored`).
+   - `tauri-backend`: `windows-latest` → `cargo test -p <app>`.
+   - `docker-build`: Buildx verification of `./Dockerfile`.
+2. **`docker-publish.yml`** (on `main`, `v*` tags, `workflow_dispatch`; `packages: write`):
+   - Matrix publishing BOTH `api` (`Dockerfile` → `ghcr.io/<owner>/<app>-api`) and `web` (`Dockerfile.web` → `ghcr.io/<owner>/<app>-web`) with `docker/metadata-action@v5` (`latest`, semver, `sha-`) and per-image GHA cache scopes.
