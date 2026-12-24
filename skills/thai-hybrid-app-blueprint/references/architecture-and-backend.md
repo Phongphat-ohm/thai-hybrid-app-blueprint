@@ -170,7 +170,7 @@ Keep the repository cleanly modular from day one—**never create monolithic God
 - **Dev/Release Isolation (`resolve_data_dir`)**:
   - Release (`!cfg!(debug_assertions)`): `<base_dir>` (e.g., `%LOCALAPPDATA%\com.<app>.app\`).
   - Debug (`cfg!(debug_assertions)`): sibling `<base_dir>.dev` so dev/test runs never corrupt production installs.
-- Subdirectories initialized on boot: `db/`, `backups/`, `exports/`, `logs/`.
+- Subdirectories initialized on boot: `db/`, `backups/`, `exports/`, `logs/`, and `vault/` (private encrypted storage for confidential PDPA attachments such as ID scans, household registrations, or contracts—never placed in `public/`).
 
 ### Connection & Transaction Discipline
 - Open SQLite with `WAL`, `foreign_keys = ON`, `synchronous = NORMAL`, `busy_timeout = 5s`, followed immediately by `migrations::run_migrations(&conn)`.

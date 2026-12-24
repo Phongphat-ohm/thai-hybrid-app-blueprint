@@ -70,10 +70,14 @@ Keep the exact structural craft (clean light neutral canvas `#f7f6f3`, crisp whi
   - การส่งออก `.xlsx` (Excel) และ `.csv` ต้องมีคอลัมน์อะไรบ้าง?
 - อุปกรณ์เสริม (ถ้ามี): เครื่องสแกนบาร์โค้ด/QR USB (Keyboard-Wedge), เครื่องอ่านบัตรประชาชน, ตาชั่ง, เครื่องพิมพ์ความร้อน
 
-### Dimension 8 — Users, RBAC Permissions & Audit Trail
+### Dimension 8 — Users, RBAC Permissions, Audit Trail & PDPA Compliance
 - บทบาทเริ่มต้น (Roles): `super_admin` (สิทธิ์ครบทุกอย่าง, ห้ามลบ/ระงับคนสุดท้าย) + บทบาทปฏิบัติงานเริ่มต้น (เช่น `operator` / `committee` / `treasurer`) และรองรับการสร้าง Custom Role + User 3-State Override (`inherit` / `grant` / `deny`)
-- สิทธิ์ไหนถือเป็นสิทธิ์อ่อนไหว (Sensitive — ปิดไว้ในบทบาทเริ่มต้น): เช่น ยกเลิกเอกสาร (`*.void`), จัดการผู้ใช้และสิทธิ์ (`settings.users`, `settings.roles`), สำรอง/กู้คืนฐานข้อมูล (`settings.backup`), ล้างระบบ (`settings.reset`)
-- การกระทำไหนบ้างที่ต้องเขียน `audit_logs` (`before_json` / `after_json`)?
+- สิทธิ์ไหนถือเป็นสิทธิ์อ่อนไหว (Sensitive — ปิดไว้ในบทบาทเริ่มต้น): เช่น ยกเลิกเอกสาร (`*.void`), จัดการผู้ใช้และสิทธิ์ (`settings.users`, `settings.roles`), สำรอง/กู้คืนฐานข้อมูล (`settings.backup`), ล้างระบบ (`settings.reset`), **เปิดดูข้อมูลส่วนบุคคลแบบเต็ม (`*.pii.reveal`)**, **ดาวน์โหลดไฟล์เอกสารสำคัญ (`*.files.download`)** และ **ส่งออกข้อมูลที่มี PII (`*.pii.export`)**
+- **ข้อมูลส่วนบุคคลอ่อนไหวตาม พ.ร.บ. คุ้มครองข้อมูลส่วนบุคคล (PDPA)**:
+  - ระบบเก็บข้อมูลส่วนบุคคลใดบ้าง (เช่น เลขบัตรประชาชน 13 หลัก, เบอร์โทร, ที่อยู่, เลขบัญชี, ข้อมูลสุขภาพ/สวัสดิการ)?
+  - มีการอัปโหลด **ไฟล์เอกสารสำคัญ** หรือไม่ (เช่น สำเนาบัตรประชาชน, ทะเบียนบ้าน, สัญญาเงินกู้, ใบรับรองแพทย์)? ต้องเก็บแบบเข้ารหัสใน Private Vault (`vault/`) และจำกัดสิทธิ์เข้าถึงเฉพาะบทบาทใดบ้าง?
+  - ต้องบันทึกการเข้าถึงข้อมูลส่วนบุคคล/การเปิดดูไฟล์ลง `audit_logs` ทุกครั้ง และมีนโยบายลบ/ทำลายตัวตน (PDPA Anonymization/Retention) อย่างไร?
+- การกระทำไหนบ้างที่ต้องเขียน `audit_logs` (`before_json` / `after_json` แบบคัดกรอง/ปิดบัง PII)?
 
 ### Dimension 9 — Backup, Packaging & Deployment
 - การสำรองข้อมูลอัตโนมัติรายวัน + ปุ่มสำรอง/กู้คืนด้วยมือ + ล้างระบบ (ต้องยืนยันรหัสผ่าน Admin + สร้าง Safety Snapshot อัตโนมัติ)

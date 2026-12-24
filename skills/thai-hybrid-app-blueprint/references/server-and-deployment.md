@@ -35,6 +35,7 @@ Load this reference whenever the project enables **Hybrid Cloud Sync**, **Browse
 - **Complete Environment Contract (`.env.example`)**:
   - `DATABASE_URL` (**required**, non-empty; `?sslmode=require` on managed cloud Postgres)
   - `JWT_SECRET` (**required**, length `>= 32` characters)
+  - `PII_ENCRYPTION_KEY` / `PII_HMAC_KEY` (**required when storing high-sensitivity PDPA PII / encrypted vault files**, `>= 32` random bytes, never committed or logged)
   - `BIND_ADDR` / `PORT`
   - `CORS_ORIGINS` (comma-separated allowlist in production; empty logs a warning and allows `*` for local dev only)
   - `BOOTSTRAP_TOKEN` (optional `X-Bootstrap-Token` header guarding one-shot `POST /api/v1/setup/bootstrap`)
