@@ -89,7 +89,7 @@ Always use a Cargo workspace with at least `crates/<app>-core` and `src-tauri` s
 └── src-tauri/
     ├── Cargo.toml                    # rusqlite (bundled, backup), tauri 2, tauri-plugin-dialog, <app>-core
     ├── tauri.conf.json               # CSP, frameless hidden window, Thai/English NSIS installer
-    ├── nsis/                         # Custom NSIS template, header.bmp, sidebar.bmp (optional branding)
+    ├── nsis/                         # Custom NSIS: installer.nsi, maintenance-page.nsh, thai-strings.nsh, header.bmp (150x57), sidebar.bmp (164x314)
     ├── capabilities/default.json     # Least-privilege window & dialog ACL
     └── src/
         ├── main.rs, lib.rs, state.rs, error.rs
@@ -207,5 +207,5 @@ Keep the repository cleanly modular from day one—**never create monolithic God
 
 ## 6. Cloud Server, Packaging, Hosting CLI & CI/CD
 
-- **Windows NSIS Desktop Installer (`src-tauri/tauri.conf.json`)**: `currentUser`, `languages: ["Thai", "English"]`, `compression: "lzma"`, `downloadBootstrapper` for WebView2, optional custom `nsis/header.bmp`, `nsis/sidebar.bmp`, and `nsis/installer.nsi`.
+- **Custom Windows NSIS Desktop Installer (`src-tauri/nsis/` + `tauri.conf.json`)**: `currentUser` zero-UAC install, `languages: ["Thai", "English"]`, LZMA solid compression, `downloadBootstrapper` for WebView2, strict SemVer No-Downgrade guard, and custom Maintenance Mode (`Update` + auto `preupdate` DB backup, `Repair` binaries/WebView2/shortcuts/Registry, `Reinstall` + guarded `Factory Clean` with `preclean` backup) — see full specification in [`server-and-deployment.md`](./server-and-deployment.md) Section 5.
 - **Full Cloud Server & Deployment Specification**: When building `crates/<app>-server`, Dockerfiles, Nginx/Caddy SSE proxies, composable `docker-compose.yml` overlays/profiles, `auto-backup.sh`, `pnpm host` CLI, `install.ps1`/`install.sh`, `railway.toml`, `public/_headers`, and GitHub Actions (`ci.yml` + `docker-publish.yml`), read [`server-and-deployment.md`](./server-and-deployment.md) for the exact production blueprint.

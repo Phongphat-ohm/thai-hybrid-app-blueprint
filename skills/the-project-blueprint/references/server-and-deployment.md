@@ -224,7 +224,43 @@ Enable standing up the entire server on a **completely blank machine** straight 
 
 ---
 
-## 5. Release Versioning & Installer Changelog Protocol (`CHANGELOG.md`)
+## 5. Custom Windows NSIS Desktop Installer (`src-tauri/nsis/`)
+
+Configure `src-tauri/tauri.conf.json` (`bundle.windows.nsis`) with `installMode: "currentUser"` (zero Admin UAC prompt, installs to `%LOCALAPPDATA%\Programs\<ProductName>`), `languages: ["Thai", "English"]`, `displayLanguageSelector: false`, `compression: "lzma"`, `webviewInstallMode: { "type": "downloadBootstrapper" }`, `installerIcon`, `headerImage: "nsis/header.bmp"`, `sidebarImage: "nsis/sidebar.bmp"`, `template: "nsis/installer.nsi"`, and `startMenuFolder`.
+
+### 5.1 Required Installer Files (`src-tauri/nsis/`)
+1. **`installer.nsi`**: Custom Tauri v2 Handlebars NSIS template (`ManifestDPIAware true`, `PerMonitorV2`, LZMA solid compression, `CheckIfAppIsRunning` auto-close before install/uninstall, Desktop Shortcut + immediate non-elevated Launch via `nsis_tauri_utils::RunAsUser` on Finish Page).
+2. **`maintenance-page.nsh`**: Custom `nsDialogs` Maintenance Mode GUI page displayed automatically when an existing installation is detected in interactive mode.
+3. **`thai-strings.nsh`**: UTF-8 bilingual `${LANG_THAI}` + `${LANG_ENGLISH}` `LangString` catalog for every warning, maintenance option, backup status line, and finish checkbox.
+4. **`header.bmp` (`150×57`)** & **`sidebar.bmp` (`164×314`)**: Branded installer bitmaps matching the app's squircle logo palette.
+
+### 5.2 Existing-Install Detection, Strict No-Downgrade & 3 Maintenance Modes
+In `.onInit`, read `DisplayVersion` from `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\<ProductName>` and compare via `nsis_tauri_utils::SemverCompare "${VERSION}" $ExistingVersion`:
+- **Older installer (`-1`) — Strict No-Downgrade Block**: Immediately displays localized `MB_ICONSTOP` warning (or writes console error in silent mode) and executes `Abort` so an older installer can never corrupt a newer database schema.
+- **Newer installer (`1`)**: Sets `$IsExistingInstall = 1` and pre-selects **Update**.
+- **Same version (`0`)**: Sets `$IsExistingInstall = 1` and pre-selects **Repair**.
+- **Fresh machine**: Skips Maintenance Page and runs normal first-time install.
+
+When `$IsExistingInstall = 1` (interactive mode), show `maintenance-page.nsh` with 3 radio modes + 1 guarded checkbox:
+1. **Update (`อัปเดตโปรแกรม — แนะนำสำหรับเวอร์ชันใหม่`)**:
+   - Automatically skips Directory & Start Menu pages (`DirectoryPagePre`) and reuses the previous install directory.
+   - Auto-closes running app (`CheckIfAppIsRunning`).
+   - **Automatic Pre-Update DB Backup**: Copies `%LOCALAPPDATA%\<bundle_id>\db\<app>.db` to `backups\<app>_preupdate_YYYYMMDD_HHMMSS.db` before replacing binaries; preserves 100% of user data.
+2. **Repair (`ซ่อมแซมโปรแกรม — แก้ไขไฟล์หรือทางลัดที่เสียหาย`)**:
+   - Skips Directory & Start Menu pages.
+   - Auto-closes running app, re-extracts binaries, verifies/repairs WebView2 Runtime, and **automatically recreates Desktop & Start Menu shortcuts + Uninstall Registry keys** without touching `%LOCALAPPDATA%\<bundle_id>\` data.
+3. **Reinstall (`ติดตั้งใหม่ — เลือกโฟลเดอร์ได้`)**:
+   - Re-enables Directory & Start Menu pages; keeps `<app>.db` intact by default.
+   - Unlocks optional **Factory Clean checkbox (`ล้างข้อมูลฐานข้อมูลเดิมทั้งหมด`)** (disabled/unchecked for Update & Repair!):
+     - Requires explicit `MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2` confirmation dialog.
+     - **Always creates a safety backup FIRST** (`backups\<app>_preclean_YYYYMMDD_HHMMSS.db`) before deleting `<app>.db`, `<app>.db-wal`, and `<app>.db-shm` so the app boots fresh into Setup Wizard.
+
+### 5.3 Enterprise CLI Flags & Safe Uninstaller
+- Support `/S` (Silent), `/P` (Passive auto-close), `/UPDATE` (headless update), `/NS` (no shortcut), `/R` + `/ARGS` (relaunch via `RunAsUser`), and uninstaller `/DELETEAPPDATA` (optional checkbox on uninstall; **never** deletes AppData when `$UpdateMode = 1`).
+
+---
+
+## 6. Release Versioning & Installer Changelog Protocol (`CHANGELOG.md`)
 
 Every new release or Desktop Installer build (`pnpm build:installer`) MUST follow this strict release log discipline:
 1. **Synchronize SemVer** across `package.json`, workspace `Cargo.toml`, and `src-tauri/tauri.conf.json`.
