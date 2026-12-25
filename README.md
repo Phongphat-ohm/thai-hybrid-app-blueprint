@@ -1,4 +1,4 @@
-# thai-hybrid-app-blueprint
+# the-project-blueprint
 
 Agent Skill สำหรับออกแบบและสร้างโปรแกรมบริหารจัดการภาษาไทยระดับ Production แบบ **Offline-First Desktop (Tauri v2 + Rust Workspace + SQLite WAL + React 19 + TypeScript + Tailwind CSS v4)** พร้อมตัวเลือกขยายสู่ **Cloud Sync (Rust Axum + PostgreSQL 16 + SSE + Transactional Outbox)**, **Browser Web View**, **Public QR Portal (PDPA-masked)** และ **One-Stop Docker Self-Hosting CLI (`pnpm host`)**
 
@@ -10,12 +10,12 @@ Agent Skill สำหรับออกแบบและสร้างโป�
 
 ### ติดตั้งเข้าโปรเจกต์ปัจจุบัน (Project-level)
 ```bash
-npx skills add Phongphat-ohm/thai-hybrid-app-blueprint
+npx skills add Phongphat-ohm/the-project-blueprint
 ```
 
 ### ติดตั้งแบบ Global (ใช้งานได้อัตโนมัติในทุกโปรเจกต์บนเครื่อง)
 ```bash
-npx skills add Phongphat-ohm/thai-hybrid-app-blueprint -g -y
+npx skills add Phongphat-ohm/the-project-blueprint -g -y
 ```
 
 ### อัปเดตเป็นเวอร์ชันล่าสุด
@@ -29,7 +29,7 @@ npx skills update
 
 เมื่อเริ่มโปรเจกต์ใหม่ในโฟลเดอร์ใดก็ได้ สามารถสั่ง AI Agent ได้ทันที เช่น:
 
-> ใช้ skill `thai-hybrid-app-blueprint` ช่วยวางแผนและสร้างโปรแกรมบริหารจัดการข้อมูลหมู่บ้านครบวงจร โทนสีเขียวอบอุ่น
+> ใช้ skill `the-project-blueprint` ช่วยวางแผนและสร้างโปรแกรมบริหารจัดการข้อมูลหมู่บ้านครบวงจร โทนสีเขียวอบอุ่น
 
 ระบบจะดำเนินการตามลำดับ 5 เฟสอัตโนมัติ:
 1. **Phase 1 — Interactive Grilling Interview**: สัมภาษณ์เก็บความต้องการ 9 มิติด้วยคำถามแบบกดตอบ (`ask_question`) พร้อมตัวเลือกแนะนำ ไม่ต้องพิมพ์ตอบเองยาว ๆ
@@ -59,7 +59,7 @@ Skill นี้ออกแบบให้ทำงานประสานร�
 ## โครงสร้างไฟล์ใน Skill
 
 ```text
-skills/thai-hybrid-app-blueprint/
+skills/the-project-blueprint/
 ├── SKILL.md
 └── references/
     ├── discovery-and-planning.md     # 9-Dimension Grilling, ask_question, plans.html, docs/, DESIGN.md, AGENTS.md

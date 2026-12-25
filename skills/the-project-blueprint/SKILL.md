@@ -1,5 +1,5 @@
 ---
-name: thai-hybrid-app-blueprint
+name: the-project-blueprint
 description: >-
   Blueprint and execution workflow for building production-grade Thai-language
   offline-first desktop and hybrid cloud management applications (Tauri v2 +
