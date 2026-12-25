@@ -6,24 +6,25 @@ Load this reference whenever the project enables **Hybrid Cloud Sync**, **Browse
 
 ## 1. Cloud Server Crate (`crates/<app>-server`)
 
-### 1.1 Exact Rust Dependencies (`crates/<app>-server/Cargo.toml`)
+### 1.1 Rust Dependencies (`crates/<app>-server/Cargo.toml`) — Always Latest Stable
+> **Version Rule**: Never pin outdated crate or base-image versions from old templates. Resolve the **latest stable version** of every crate via `cargo add` (and latest LTS/stable Docker base images) at scaffold time, then verify with `cargo test --workspace`.
+
 - **Workspace Shared Core**: `<app>-core = { path = "../<app>-core" }` (Argon2id, RBAC `PERMISSIONS`, calculators, validation, `sync_rules`, `CoreError`).
 - **HTTP & Async Runtime**:
-  - `axum = { version = "0.8", features = ["macros"] }`
-  - `tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }`
-  - `tokio-stream = { version = "0.1", features = ["sync"] }`, `futures-core = "0.3"`
-  - `tower = { version = "0.5", features = ["util"] }`
-  - `tower-http = { version = "0.6", features = ["cors", "compression-gzip", "trace", "limit"] }`
+  - `axum` (latest stable, `features = ["macros"]`)
+  - `tokio` (latest stable, `features = ["macros", "rt-multi-thread", "signal", "sync", "time"]`)
+  - `tokio-stream` (`sync`), `futures-core`
+  - `tower` (`util`), `tower-http` (`cors`, `compression-gzip`, `trace`, `limit`)
 - **Database (Pure-Rust TLS — zero OpenSSL dev dependency)**:
-  - `sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "uuid", "chrono", "json"] }`
+  - `sqlx` (latest stable, `default-features = false`, `features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "uuid", "chrono", "json"]`)
 - **Auth & Crypto**:
-  - `jsonwebtoken = "9"` (HS256 access tokens)
-  - `sha2 = "0.10"`, `base64 = "0.22"`, `rand = "0.8"` (32-byte URL-safe rotating refresh tokens stored as SHA-256 hex)
+  - `jsonwebtoken` (HS256 access tokens)
+  - `sha2`, `base64`, `rand` (32-byte URL-safe rotating refresh tokens stored as SHA-256 hex)
 - **Observability & Env**:
-  - `tracing = "0.1"`, `tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }`, `dotenvy = "0.15"`
+  - `tracing`, `tracing-subscriber` (`env-filter`, `json`), `dotenvy`
 - **Dev / Integration Testing**:
-  - `postgresql_embedded = "0.22"` (powers 1-command zero-Docker `dev_server` AND isolated Postgres tests)
-  - `http-body-util = "0.1"`, `reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }`
+  - `postgresql_embedded` (powers 1-command zero-Docker `dev_server` AND isolated Postgres tests)
+  - `http-body-util`, `reqwest` (`json`, `stream`, `rustls-tls`)
 
 ### 1.2 Startup, Configuration & Graceful Shutdown (`src/main.rs`, `src/config.rs`)
 - Load `.env` via `dotenvy::dotenv()` (OS environment variables take precedence).
@@ -187,9 +188,20 @@ Runs automatically on every `pnpm host` launch before showing the menu:
 8. `bootstrap`: Standalone idempotent First-Tenant Bootstrap (checks `is_initialized` first).
 9. `update`: Update & Rebuild supporting GHCR pull (`pull && up -d --force-recreate`), Cached Local Build (`up -d --build --force-recreate`), or Clean No-Cache Build (`build --no-cache && up -d --force-recreate`).
 
-#### 1-Line OS Bootstrap Installers
-- `deploy/install.ps1` (Windows `irm ... | iex`): Installs Git, Node LTS, Docker Desktop via `winget`, enables `pnpm`, clones/pulls repo, launches `pnpm host`.
-- `deploy/install.sh` (Linux `curl -fsSL ... | bash`): Installs `git`/`curl`, Docker Engine + Compose v2, Node 22 LTS, `pnpm`, clones/pulls repo, launches `pnpm host < /dev/tty`.
+#### Zero-Manual-Install 1-Line GitHub Bootstrap Installers (With System Pre-Flight & Explicit User Consent)
+Enable standing up the entire server on a **completely blank machine** straight from GitHub without manually installing Git, Docker, Node.js, or pnpm beforehand:
+- **Linux VPS (`deploy/install.sh`)**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/<owner>/<repo>/main/deploy/install.sh | bash
+  ```
+- **Windows Server / Desktop (`deploy/install.ps1`)**:
+  ```powershell
+  irm https://raw.githubusercontent.com/<owner>/<repo>/main/deploy/install.ps1 | iex
+  ```
+- **Mandatory Consented Pre-Flight & Auto-Install Flow** (both `install.sh` and `install.ps1`):
+  1. **System Readiness Check First**: Inspect the host and display a clear `[✓] / [✗]` report for `git`, `curl` (Linux), `Docker Engine / Docker Desktop`, `Docker Compose v2`, `Docker Daemon` status, `Node.js LTS`, and `pnpm`—listing **exactly** which components are missing.
+  2. **Explicit User Permission Gate**: Before installing ANY missing OS package, starting Docker Desktop, or modifying firewall rules (`ufw allow 80/443`), show the exact actions to be performed and **ask for explicit user confirmation** (`[Y/n]` reading from `/dev/tty` on Linux so `curl | bash` stays interactive; `Read-Host` on Windows). If the user declines, print clean manual install commands and exit safely without altering the host.
+  3. **Automated Install & Handoff**: Once approved, install **only** the missing prerequisites at their **latest LTS/stable versions** (`winget` on Windows; `apt`/`dnf`/`get.docker.com`/NodeSource LTS on Linux; `corepack enable` for latest `pnpm`), clone (or `git pull --ff-only`) the repository from GitHub, run `pnpm install`, and seamlessly launch `pnpm host < /dev/tty` into the 5-group Day-1 Setup Wizard!
 
 ---
 
@@ -209,3 +221,17 @@ Runs automatically on every `pnpm host` launch before showing the menu:
    - `docker-build`: Buildx verification of `./Dockerfile`.
 2. **`docker-publish.yml`** (on `main`, `v*` tags, `workflow_dispatch`; `packages: write`):
    - Matrix publishing BOTH `api` (`Dockerfile` → `ghcr.io/<owner>/<app>-api`) and `web` (`Dockerfile.web` → `ghcr.io/<owner>/<app>-web`) with `docker/metadata-action@v5` (`latest`, semver, `sha-`) and per-image GHA cache scopes.
+
+---
+
+## 5. Release Versioning & Installer Changelog Protocol (`CHANGELOG.md`)
+
+Every new release or Desktop Installer build (`pnpm build:installer`) MUST follow this strict release log discipline:
+1. **Synchronize SemVer** across `package.json`, workspace `Cargo.toml`, and `src-tauri/tauri.conf.json`.
+2. **Update `CHANGELOG.md`** (root) BEFORE building the installer or tagging `vX.Y.Z`, documenting in clear Thai (Keep-a-Changelog format) under `## [vX.Y.Z] — YYYY-MM-DD`:
+   - `### เพิ่มใหม่ (Added)`
+   - `### ปรับปรุง (Changed)`
+   - `### แก้ไขบั๊ก (Fixed)`
+   - `### ความปลอดภัย (Security)`
+   - `### ฐานข้อมูล / การอัปเกรด (Database & Migration Notes)` *(if schema/env changed)*
+3. Keep GitHub Releases (`gh release create vX.Y.Z`) and `docs/operations-guide.md` aligned with the corresponding `CHANGELOG.md` entry so users and admins know exactly what each installer version delivers.

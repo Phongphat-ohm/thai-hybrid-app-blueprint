@@ -6,7 +6,7 @@ Use this reference in **Phase 3** and **Phase 4** to scaffold and wire the full 
 
 ## 1. Repository & 3-Crate Cargo Workspace Layout
 
-Always use a Cargo workspace with at least `crates/<app>-core` and `src-tauri` so domain math, RBAC, and validation remain pure, fast-to-test Rust independent of Tauri/GUI. Add `crates/<app>-server` and `scripts/host-cli.mjs` when Hybrid Cloud Sync and/or Browser Web View are enabled.
+Always use a Cargo workspace with at least `crates/<app>-core` and `src-tauri` so domain math, RBAC, and validation remain pure, fast-to-test Rust independent of Tauri/GUI. Add `crates/<app>-server` and `scripts/host-cli.mjs` when Hybrid Cloud Sync and/or Browser Web View are enabled. Always resolve the **latest stable versions** of all npm packages (`pnpm add ...@latest`), Rust crates (`cargo add ...`), Docker base images, and GitHub Actions at scaffold time—never hardcode stale versions.
 
 ```text
 <project-root>/
@@ -16,6 +16,7 @@ Always use a Cargo workspace with at least `crates/<app>-core` and `src-tauri` s
 ├── tsconfig.json                     # strict: true, noUnusedLocals: true, noUnusedParameters: true
 ├── index.html                        # lang="th" + inline zero-flash #app-splash
 ├── plans.html                        # Interactive Thai HTML project roadmap & milestone tracker
+├── CHANGELOG.md                      # Mandatory Thai release notes updated on every version / installer build
 ├── AGENTS.md                         # Project-specific UI, File Hygiene & Security rules for future agent sessions
 ├── DESIGN.md                         # Project-specific Design System tokens, chrome & component specification
 ├── docs/                             # Separated documentation hub (README, architecture-and-api, database-schema, user-guide, operations-guide, hosting-guide)
